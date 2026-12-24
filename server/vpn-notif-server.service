@@ -1,0 +1,12 @@
+[Unit]
+Description=VPN Notif local server (port 9095)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /root/vpn-notif-worker/vpn-notif-server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

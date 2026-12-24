@@ -1,0 +1,12 @@
+[Unit]
+Description=Cloudflared tunnel - vpn (vpn.jhopan.my.id)
+After=network-online.target vpn-notif-server.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate --config /etc/cloudflared/vpn.yml tunnel run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

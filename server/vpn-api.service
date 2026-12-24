@@ -1,0 +1,14 @@
+[Unit]
+Description=VPN User API (127.0.0.1:9096)
+After=network-online.target xray.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/vpn-api.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

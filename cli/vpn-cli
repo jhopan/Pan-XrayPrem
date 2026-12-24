@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+import json, os, sys, time, urllib.request
+
+BASE = "/root/xraylitepremiumbyjhopanstore"
+STATE = BASE + "/state"
+CHECKER = "https://vpn.jhopan.my.id"
+
+def load_state():
+    try:
+        return json.load(open(STATE + "/state.json"))
+    except Exception:
+        return {}
+
+def save_state(state):
+    os.makedirs(STATE, exist_ok=True)
+    json.dump(state, open(STATE + "/state.json", "w"), indent=2)
+
+def load(f, default):
+    st = load_state()
+    return st.get(f, default)
+
+def save(f, data):
+    st = load_state()
+    st[f] = data
+    save_state(st)
+
+def http_get(url, timeout=15):
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "xraylite-cli/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.status, r.read().decode()[:200]
+    except Exception as e:
+        return 0, str(e)[:120]
+
+def cmd_ip(args):
+    st, body = http_get(CHECKER + "/ip")
+    print("HTTP", st, "| IP kamu (via vpn.jhopan.my.id):", body.strip() if st == 200 else body)
+
+def cmd_link(args):
+    if not args:
+        print("Usage: vpn-cli link <nama>")
+        return
+    name = args[0]
+    links = load("links.json", {})
+    token = links.get(name, {}).get("token") or os.urandom(6).hex()
+    links[name] = {"token": token, "created": int(time.time()),
+                   "uses": links.get(name, {}).get("uses", 0)}
+    save("links.json", links)
+    print("Link cek-IP untuk '%s':" % name)
+    print("  %s/check/%s" % (CHECKER, token))
+
+def cmd_links(args):
+    links = load("links.json", {})
+    if not links:
+        print("belum ada link. buat: vpn-cli link <nama>")
+        return
+    for n, d in sorted(links.items()):
+        print("  %-12s %s/check/%s  (%s)" % (n, CHECKER, d["token"],
+              time.strftime("%d-%b %H:%M", time.localtime(d["created"]))))
+
+def cmd_servers(args):
+    st, body = http_get(CHECKER + "/json")
+    print("HTTP", st)
+    if st == 200:
+        d = json.loads(body)
+        print("Server backend :", d.get("server"))
+        print("Waktu          :", time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(d.get("time", 0))), "UTC")
+        print("Requester IP   :", d.get("ip"))
+    print("Detail lengkap:", CHECKER + "/json")
+
+def cmd_help(args):
+    print(__doc__)
+    print("Perintah:")
+    print("  ip              cek IP publik via checker")
+    print("  link <nama>     generate link cek-IP unik (untuk user)")
+    print("  links           daftar link yang pernah dibuat")
+    print("  servers         status server backend")
+    print("  help            bantuan")
+
+CMDS = {"ip": cmd_ip, "link": cmd_link, "links": cmd_links,
+        "servers": cmd_servers, "help": cmd_help}
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if not args:
+        cmd_help([])
+        sys.exit(0)
+    fn = CMDS.get(args[0].lower())
+    if fn:
+        fn(args[1:])
+    else:
+        print("perintah tidak dikenal:", args[0])
+        cmd_help([])
+        sys.exit(1)
